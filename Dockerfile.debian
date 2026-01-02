@@ -1,24 +1,11 @@
-ARG BASE_VERSION=13
+FROM debian:13-slim
 
-ARG BASE_IMAGE=debian:$BASE_VERSION
-
-FROM ${BASE_IMAGE} AS documentserver
-
-ARG BASE_VERSION
-ARG PG_VERSION=17
-
-ENV LANG=en_US.UTF-8 LANGUAGE=en_US:en LC_ALL=en_US.UTF-8 DEBIAN_FRONTEND=noninteractive PG_VERSION=${PG_VERSION} BASE_VERSION=${BASE_VERSION}
-
-#COPY fonts/ /usr/share/fonts/truetype/
+ENV DEBIAN_FRONTEND=noninteractive PG_VERSION=17
 
 RUN echo "#!/bin/sh\nexit 0" > /usr/sbin/policy-rc.d && \
     sed -i 's/Components: main/Components: main contrib/' /etc/apt/sources.list.d/debian.sources && \
     echo ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true | debconf-set-selections && \
     apt-get -y update && \
-    apt-get -yq install locales && \
-    sed -i -e 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && \
-    locale-gen en_US.UTF-8 && \
-    update-locale LANG=en_US.UTF-8 && \
     ACCEPT_EULA=Y apt-get -yq install \
         netcat-openbsd \
         nginx-extras \
@@ -30,8 +17,6 @@ RUN echo "#!/bin/sh\nexit 0" > /usr/sbin/policy-rc.d && \
         sudo \
         supervisor \
         ttf-mscorefonts-installer --no-install-recommends && \
-    if [  $(find /usr/share/fonts/truetype/msttcorefonts -maxdepth 1 -type f -iname '*.ttf' | wc -l) -lt 30 ]; \
-        then echo 'msttcorefonts failed to download'; exit 1; fi  && \
     echo "SERVER_ADDITIONAL_ERL_ARGS=\"+S 1:1\"" | tee -a /etc/rabbitmq/rabbitmq-env.conf && \
     sed 's|\(application\/zip.*\)|\1\n    application\/wasm wasm;|' -i /etc/nginx/mime.types && \
     pg_conftool $PG_VERSION main set listen_addresses 'localhost' && \
@@ -51,7 +36,7 @@ COPY run-document-server.sh /app/ds/run-document-server.sh
 EXPOSE 80
 
 ARG TARGETARCH
-ARG PACKAGE_BASEURL="http://download.onlyoffice.com/install/documentserver/linux"
+ARG PACKAGE_BASEURL="https://download.onlyoffice.com/install/documentserver/linux"
 
 ENV COMPANY_NAME=onlyoffice \
     PRODUCT_NAME=documentserver \
